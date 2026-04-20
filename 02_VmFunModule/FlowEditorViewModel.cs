@@ -518,7 +518,7 @@ namespace VmFunModule
         private bool isSelected;
         private string secondaryText;
         private object configuration;
-        public string funName;
+        public string Name;
         private FlowNodeViewModel()
         {
             Id = Guid.NewGuid();

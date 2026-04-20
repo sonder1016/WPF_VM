@@ -374,7 +374,7 @@ namespace VisionMaster
 
             if (session != null)
             {
-                StatusMessage = $"正在配置：{node.funName}";
+                StatusMessage = $"正在配置：{node.Name}";
 
                 // 2. 实例化一个通用的节点属性编辑窗口，把 session 传进去
                 // 注意：你需要有一个专门用来呈现 Session.Fields 的 XAML 窗口 (例如 NodeEditorWindow)

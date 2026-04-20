@@ -287,5 +287,49 @@ namespace VisionMaster
 
             return null;
         }
+
+        private void TestVisionTool()
+        {
+            try
+            {
+                // 1. 直接实例化你刚刚写的二值化算子（不需要用 FlowExecutionService 引擎了）
+                var binarizeTool = new VmFunModule.VmBinarize();
+                binarizeTool.ThresholdValue = 100; // 测试阈值
+
+                // 2. 模拟读取本地图片 (请确保 D 盘根目录有这张图！)
+                // 这里显式使用 OpenCvSharp.Cv2，避免和 WPF 的命名空间打架
+                OpenCvSharp.Mat testImage = OpenCvSharp.Cv2.ImRead(@"D:\test.jpg");
+                if (testImage.Empty())
+                {
+                    System.Windows.MessageBox.Show("测试图片没找到，请检查路径！");
+                    return;
+                }
+
+                // 3. 将图片塞给输入端口
+                binarizeTool.Inputs["InImage"] = testImage;
+
+                // 4. 直接执行算子！
+                bool isSuccess = binarizeTool.Run();
+
+                // 5. 验证结果
+                if (isSuccess)
+                {
+                    OpenCvSharp.Mat resultImage = (OpenCvSharp.Mat)binarizeTool.Outputs["OutImage"];
+
+                    // 弹出 OpenCV 原生窗口
+                    OpenCvSharp.Cv2.ImShow("Binarize Result - Hardcore Test", resultImage);
+                    OpenCvSharp.Cv2.WaitKey(0); // 必须加这个，等待键盘按键
+                    OpenCvSharp.Cv2.DestroyAllWindows(); // 清理弹窗
+                }
+                else
+                {
+                    System.Windows.MessageBox.Show("算子执行失败了！");
+                }
+            }
+            catch (System.Exception ex) // 显式使用 System.Exception
+            {
+                System.Windows.MessageBox.Show($"发生异常：{ex.Message}");
+            }
+        }
     }
 }

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
+using VmFunBase;
 
 namespace VmFunModule
 {
@@ -62,16 +63,77 @@ namespace VmFunModule
             {
                 var orderedNodes = TopologicalSort(nodes, connections);
 
+
+                // 👇【加上这一段，建立端口与节点的映射字典】👇
+                var portToNode = nodes
+                    .SelectMany(n => n.InputPorts.Concat(n.OutputPorts))
+                    .ToDictionary(port => port.Id, port => port.NodeId);
+                // 👆========================================👆
+
+                // ====================================================
+                // 1. 初始化引擎：将 UI 节点映射为真实的后台算子实例
+                // ====================================================
+                var runningTools = new Dictionary<Guid, IVisionTool>();
+                foreach (var node in nodes)
+                {
+                    // 假设你的节点类 (FlowNodeViewModel) 中有 Name 或 Title 对应算子的类名
+                    // 比如 node.Name == "VmBinarize" 或者 "二值化处理"
+                    // 这里我们假设使用 node.Name 去注册表里找
+                    if (VisionToolRegistry.AvailableTools.TryGetValue(node.Name, out Type toolType))
+                    {
+                        var tool = (IVisionTool)Activator.CreateInstance(toolType);
+
+                        // TODO: 未来在这里调用 tool.DeserializeParams(...) 把界面上配好的参数传给算子
+
+                        runningTools[node.Id] = tool;
+                    }
+                }
+
+                // ====================================================
+                // 2. 按拓扑顺序逐个执行
+                // ====================================================
                 foreach (var node in orderedNodes)
                 {
                     token.ThrowIfCancellationRequested();
                     PublishStatus(string.Format("正在执行模块：{0}", node.Title), stopwatch.Elapsed, true);
 
-                    await Task.Run(async () =>
+                    // 如果这个节点是 UI 装饰节点（比如“开始”节点），或者找不到对应算子，就跳过
+                    if (!runningTools.TryGetValue(node.Id, out IVisionTool currentTool))
                     {
-                        token.ThrowIfCancellationRequested();
-                        await Task.Delay(180, token).ConfigureAwait(false);
+                        PublishHistory(string.Format("{0} 已跳过 (无后台算子)", node.Title));
+                        continue;
+                    }
+
+                    // --- [核心机制：数据流动] ---
+                    // 找到所有指向上游的连线，把上游算子的 Output 塞进当前算子的 Input
+                    var incomingConnections = connections.Where(c => portToNode[c.TargetPortId] == node.Id);
+                    foreach (var conn in incomingConnections)
+                    {
+                        var sourceNodeId = portToNode[conn.SourcePortId];
+                        if (runningTools.TryGetValue(sourceNodeId, out IVisionTool sourceTool))
+                        {
+                            // 💡 注意：这里为了演示，直接把上游所有的输出复制给了下游。
+                            // 完美的做法是：根据连线的 SourcePort.Name 和 TargetPort.Name 精准赋值。
+                            foreach (var outputData in sourceTool.Outputs)
+                            {
+                                currentTool.Inputs[outputData.Key] = outputData.Value;
+                            }
+                        }
+                    }
+
+                    // --- [真实执行] ---
+                    bool success = false;
+                    await Task.Run(() =>
+                    {
+                        // 真正调用 OpenCV 的地方！
+                        success = currentTool.Run();
                     }, token).ConfigureAwait(false);
+
+                    if (!success)
+                    {
+                        // 如果 OpenCV 处理失败（比如没图、参数错），抛出异常中断整个流程
+                        throw new Exception($"模块 [{node.Title}] 运行失败。");
+                    }
 
                     PublishHistory(string.Format("{0} 执行完成", node.Title));
                 }
