@@ -125,7 +125,7 @@ namespace VmCamera
             }
         }
 
-        public void StartGrabbing(bool useSoftwareTrigger)
+        public void StartGrabbing()
         {
             lock (syncRoot)
             {
@@ -136,12 +136,8 @@ namespace VmCamera
                     return;
                 }
 
-                device.Parameters.SetEnumValueByString("TriggerMode", useSoftwareTrigger ? "On" : "Off");
-
-                if (useSoftwareTrigger)
-                {
-                    device.Parameters.SetEnumValueByString("TriggerSource", "Software");
-                }
+                // 明确关闭触发模式，确保相机处于连续采集状态
+                device.Parameters.SetEnumValueByString("TriggerMode", "Off");
 
                 var result = device.StreamGrabber.StartGrabbing();
                 if (result != MvError.MV_OK)
@@ -154,7 +150,6 @@ namespace VmCamera
                 grabTask = Task.Run(() => GrabLoop(grabTokenSource.Token), grabTokenSource.Token);
             }
         }
-
         public void StopGrabbing()
         {
             CancellationTokenSource tokenSource = null;
@@ -204,19 +199,7 @@ namespace VmCamera
             }
         }
 
-        public void TriggerSoftware()
-        {
-            lock (syncRoot)
-            {
-                EnsureDeviceOpened();
 
-                var result = device.Parameters.SetCommandValue("TriggerSoftware");
-                if (result != MvError.MV_OK)
-                {
-                    throw new InvalidOperationException(string.Format("软触发失败，错误码：0x{0:X8}", result));
-                }
-            }
-        }
 
         public void Dispose()
         {

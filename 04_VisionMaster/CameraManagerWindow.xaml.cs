@@ -19,5 +19,10 @@ namespace VisionMaster
             viewModel.Dispose();
             base.OnClosed(e);
         }
+
+        private void Button_Click(object sender, RoutedEventArgs e)
+        {
+
+        }
     }
 }
