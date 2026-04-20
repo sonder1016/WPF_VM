@@ -24,7 +24,6 @@ namespace VisionMaster
             cameraService.FrameReceived += CameraServiceOnFrameReceived;
 
             Devices = new ObservableCollection<CameraDeviceInfo>();
-            UseSoftwareTrigger = true;
             StatusMessage = "等待扫描相机。";
 
             ScanCommand = new RelayCommand(ScanDevices);
@@ -32,7 +31,6 @@ namespace VisionMaster
             CloseCommand = new RelayCommand(CloseCamera, () => IsOpened);
             StartGrabCommand = new RelayCommand(StartGrabbing, () => IsOpened && !IsGrabbing);
             StopGrabCommand = new RelayCommand(StopGrabbing, () => IsGrabbing);
-            TriggerCommand = new RelayCommand(TriggerSoftware, () => IsOpened && IsGrabbing && UseSoftwareTrigger);
         }
 
         public ObservableCollection<CameraDeviceInfo> Devices { get; }
@@ -168,9 +166,10 @@ namespace VisionMaster
         {
             try
             {
-                cameraService.StartGrabbing(UseSoftwareTrigger);
+                // 现在的 StartGrabbing 已经不需要传参了
+                cameraService.StartGrabbing();
                 IsGrabbing = true;
-                StatusMessage = UseSoftwareTrigger ? "相机已开始采集，等待软触发。" : "相机已开始连续采集。";
+                StatusMessage = "相机已开始连续采集。";
             }
             catch (Exception ex)
             {
@@ -192,36 +191,40 @@ namespace VisionMaster
             }
         }
 
-        private void TriggerSoftware()
-        {
-            try
-            {
-                cameraService.TriggerSoftware();
-                StatusMessage = "已发送软触发命令。";
-            }
-            catch (Exception ex)
-            {
-                StatusMessage = ex.Message;
-            }
-        }
 
         private void CameraServiceOnFrameReceived(object sender, CameraFrameReceivedEventArgs e)
         {
             var bitmap = e.Bitmap;
+            BitmapSource image = null;
 
+            // 1. 【核心修复】：在后台采集线程完成极其耗时的图像格式转换！绝不能放在 Dispatcher 里！
+            try
+            {
+                image = BitmapSourceHelper.CreateBitmapSource(bitmap);
+                if (image != null && image.CanFreeze)
+                {
+                    // 【关键魔法】：WPF 的 Freeze()。
+                    // 冻结后，这个对象就变成了只读，它可以绝对安全地跨越线程，扔给 UI 线程显示。
+                    image.Freeze();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"图像转换失败: {ex.Message}");
+            }
+            finally
+            {
+                // 转换完成后，立即释放原始 Bitmap 的内存，防止内存溢出闪退
+                bitmap?.Dispose();
+            }
+
+            if (image == null) return;
+
+            // 2. 仅仅把“赋值显示”这个极度轻量级的动作，派发给 UI 线程
             Application.Current.Dispatcher.BeginInvoke(new Action(() =>
             {
-                using (bitmap)
-                {
-                    var image = BitmapSourceHelper.CreateBitmapSource(bitmap);
-                    if (image != null && image.CanFreeze)
-                    {
-                        image.Freeze();
-                    }
-
-                    PreviewImage = image;
-                    StatusMessage = string.Format("收到图像：{0} x {1}，帧号 {2}", e.Width, e.Height, e.FrameNumber);
-                }
+                PreviewImage = image;
+                StatusMessage = string.Format("收到图像：{0} x {1}，帧号 {2}", e.Width, e.Height, e.FrameNumber);
             }));
         }
     }
