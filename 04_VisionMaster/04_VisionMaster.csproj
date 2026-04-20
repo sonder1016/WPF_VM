@@ -92,35 +92,39 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </ApplicationDefinition>
-    <Page Include="CameraManagerWindow.xaml">
+    <Page Include="Views\CameraManagerWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
-    <Page Include="MainWindow.xaml">
+    <Page Include="Views\MainWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
-    <Page Include="NodeEditorWindow.xaml">
+    <Page Include="Views\NodeEditorWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Compile Include="Core\FlowControl\FlowExecutionService.cs" />
+    <Compile Include="Core\DataModel\ModuleCatalog.cs" />
+    <Compile Include="Helpers\SingletonBase.cs" />
     <Compile Include="App.xaml.cs">
       <DependentUpon>App.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="BitmapSourceHelper.cs" />
-    <Compile Include="CameraManagerViewModel.cs" />
-    <Compile Include="CameraManagerWindow.xaml.cs">
+    <Compile Include="Helpers\BitmapSourceHelper.cs" />
+    <Compile Include="ViewModels\CameraManagerViewModel.cs" />
+    <Compile Include="ViewModels\FlowEditorViewModel.cs" />
+    <Compile Include="Views\CameraManagerWindow.xaml.cs">
       <DependentUpon>CameraManagerWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="MainViewModel.cs" />
-    <Compile Include="MainWindow.xaml.cs">
+    <Compile Include="ViewModels\MainViewModel.cs" />
+    <Compile Include="Views\MainWindow.xaml.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="NodeEditorFactory.cs" />
-    <Compile Include="NodeEditorWindow.xaml.cs">
+    <Compile Include="Helpers\NodeEditorFactory.cs" />
+    <Compile Include="Views\NodeEditorWindow.xaml.cs">
       <DependentUpon>NodeEditorWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
@@ -129,6 +133,9 @@
   <ItemGroup>
     <None Include="app.config" />
     <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Controls\" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
