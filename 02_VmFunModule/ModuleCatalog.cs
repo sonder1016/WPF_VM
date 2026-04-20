@@ -1,53 +1,76 @@
+using System; // 修复 "Type" 找不到的错误
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq; // 修复 Where 找不到的错误
+using System.Reflection; // 修复 "Assembly" 找不到的错误
 using System.Windows.Media;
 using VmFunBase;
 
 namespace VmFunModule
 {
+    // =================================================================
+    // 💡 新增的类：视觉算子注册表（负责后端算法与 MCP/AI 的对接）
+    // 修复了 CS0116 错误：属性和方法现在都被安全地包裹在这个 class 里了
+    // =================================================================
+    public static class VisionToolRegistry
+    {
+        // 缓存所有可用的算子类型
+        public static Dictionary<string, Type> AvailableTools { get; private set; } = new Dictionary<string, Type>();
+
+        // 在程序启动时调用一次
+        public static void RegisterAllTools()
+        {
+            var type = typeof(IVisionTool);
+            // 获取当前程序集中所有实现了 IVisionTool 的非抽象类
+            var toolTypes = Assembly.GetExecutingAssembly().GetTypes()
+                .Where(p => type.IsAssignableFrom(p) && !p.IsInterface && !p.IsAbstract);
+
+            foreach (var t in toolTypes)
+            {
+                // 假设类名就是 ToolType，例如 "BinarizeTool"
+                AvailableTools.Add(t.Name, t);
+            }
+        }
+
+        // 给 MCP / AI 用的：导出一份算子说明书
+        public static string GetToolsDescriptionForAI()
+        {
+            // 这里可以返回一个 JSON 格式的字符串，告诉 AI 有哪些算子，需要什么参数
+            // 例如：[{"ToolType": "ImageLoadTool", "Desc": "加载图像"}, {"ToolType": "BinarizeTool", "Desc": "二值化"}]
+            return "构建好的算子描述 JSON";
+        }
+    }
+
+
+    // =================================================================
+    // 以下是你原有的 UI 相关代码（保持不变）
+    // =================================================================
+
     public enum ToolbarActionKey
     {
-        New,
-        Open,
-        Save,
-        Camera,
-        Variables,
-        Run,
-        Stop,
-        Parameters,
-        Calibration
+        New, Open, Save, Camera, Variables, Run, Stop, Parameters, Calibration
     }
 
     public sealed class ToolbarActionViewModel
     {
         public ToolbarActionViewModel(ToolbarActionKey key, string name, string glyph)
         {
-            Key = key;
-            Name = name;
-            Glyph = glyph;
+            Key = key; Name = name; Glyph = glyph;
         }
-
         public ToolbarActionKey Key { get; private set; }
-
         public string Name { get; private set; }
-
         public string Glyph { get; private set; }
     }
 
-    public sealed class ToolCategoryViewModel : ViewModelBase
+    public sealed class ToolCategoryViewModel : ViewModelBase // 确保 ViewModelBase 已经在你的项目中定义
     {
         private bool isSelected;
-
         public ToolCategoryViewModel(string name, IEnumerable<ToolItemViewModel> tools)
         {
-            Name = name;
-            Tools = new ObservableCollection<ToolItemViewModel>(tools);
+            Name = name; Tools = new ObservableCollection<ToolItemViewModel>(tools);
         }
-
         public string Name { get; private set; }
-
         public ObservableCollection<ToolItemViewModel> Tools { get; private set; }
-
         public bool IsSelected
         {
             get { return isSelected; }
@@ -57,29 +80,21 @@ namespace VmFunModule
 
     public sealed class ToolItemViewModel
     {
+        // 注意：你需要确保 FlowNodeKind 这个枚举已经在项目中存在，否则这里还会报错
         public ToolItemViewModel(string name, string glyph, string description, FlowNodeKind nodeKind)
         {
-            Name = name;
-            Glyph = glyph;
-            Description = description;
-            NodeKind = nodeKind;
+            Name = name; Glyph = glyph; Description = description; NodeKind = nodeKind;
         }
-
         public string Name { get; private set; }
-
         public string Glyph { get; private set; }
-
         public string Description { get; private set; }
-
         public FlowNodeKind NodeKind { get; private set; }
     }
 
     public sealed class HistoryRecordViewModel
     {
         public int Sequence { get; set; }
-
         public string Time { get; set; }
-
         public string Module { get; set; }
     }
 
