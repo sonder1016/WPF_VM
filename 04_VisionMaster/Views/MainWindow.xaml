@@ -6,7 +6,7 @@
     xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
     Title="VisionMaster Workbench"
     Width="1600"
-    Height="920"
+    Height="700"
     MinWidth="1280"
     MinHeight="760"
     Background="{StaticResource WindowBackgroundBrush}"
